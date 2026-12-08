@@ -55,7 +55,8 @@ test('generic listItems groups by item type and skips items without a range', ()
 test('registry', async () => {
   const { dnd5eAdapter } = await import('../scripts/adapters/dnd5e.mjs');
   assert.equal(getAdapter('pf2e'), pf2eAdapter);
-  assert.equal(getAdapter('sf2e'), pf2eAdapter);
+  assert.equal(getAdapter('sf2e').id, 'sf2e');
+  assert.equal(getAdapter('sf2e').specFor, pf2eAdapter.specFor);
   assert.equal(getAdapter('dnd5e'), dnd5eAdapter);
   const { daggerheartAdapter } = await import('../scripts/adapters/daggerheart.mjs');
   assert.equal(getAdapter('daggerheart'), daggerheartAdapter);
