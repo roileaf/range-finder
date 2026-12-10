@@ -47,17 +47,18 @@ export function createApi({ adapter, pins, units, resolveToken, registerAdapter,
     if (!hasRange(spec)) return null;
     const distance = adapter().distance(token, target, spec);
     if (!Number.isFinite(distance)) return null;
-    const [result] = classifyTargets({ spec, targets: [{ id: target.id, distance }] });
-    const band = spec.bands[result.bandIndex];
+    // A thrown melee weapon: its bands are the throw, its melee reach is an overlay, which PF2e measures its own way.
+    const melee = adapter().meleeRange?.(token, target, spec);
+    const [result] = classifyTargets({ spec, targets: [{ id: target.id, distance, melee }] });
+    const band = result.meleeBand ?? spec.bands[result.bandIndex];
     const boosted = band?.tone === 'boost';
-    // A thrown melee weapon: its bands are the throw, its melee reach is an overlay.
     const reach = spec.overlays.find(overlay => overlay.tone === 'reach');
     return {
-      distance,
+      distance: result.distance,
       inRange: Boolean(band) && !boosted,
       penalty: result.penalty ?? 0,
       needs: boosted ? band.mark ?? band.label : null,
-      inReach: reach ? distance <= reach.max : null,
+      inReach: reach ? Boolean(result.meleeBand) || (!melee && distance <= reach.max) : null,
       zones: result.zones,
       label: labelOf(spec),
       units: units()

@@ -50,6 +50,17 @@ test('check: in and out of range, and increments with their penalty', () => {
   assert.equal(api.check({ token, item: dagger, target: at(5) }).inReach, true);
 });
 
+test('check: a thrown weapon with 10 ft reach reaches the double diagonal, without a throw penalty', () => {
+  const { api } = setup();
+  const long = { ...actor, getReach: () => 10 };
+  // PF2e measures the double diagonal as 15 ft, or 10 ft for a 10 ft reach.
+  const from = { id: 'me', actor: long, distanceTo: (target, { reach } = {}) => (reach === 10 ? target.reachFeet : target.feet) };
+  const diagonal = api.check({ token: from, item: dagger, target: { id: 'diagonal', feet: 15, reachFeet: 10 } });
+  assert.deepEqual([diagonal.inReach, diagonal.inRange, diagonal.penalty, diagonal.distance], [true, true, 0, 10]);
+  const straight = api.check({ token: from, item: dagger, target: { id: 'straight', feet: 15, reachFeet: 15 } });
+  assert.deepEqual([straight.inReach, straight.inRange, straight.penalty, straight.distance], [false, true, -2, 15]);
+});
+
 test('check: a distance only a boost reaches is named, not called in range', () => {
   const bands = [{ min: 0, max: 30, penalty: 0, tone: 'base', label: '30 ft' }, { min: 30, max: 60, penalty: 0, tone: 'boost', label: 'Reach Spell', mark: 'Reach Spell' }];
   const { api } = setup({ adapter: () => ({ ...pf2eAdapter, specFor: () => ({ kind: 'radius', bands, overlays: [], note: null, itemName: '' }) }) });
