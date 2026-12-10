@@ -2,7 +2,11 @@
 import { bandIndexFor, fmtPenalty, inBand } from './spec.mjs';
 
 export function classifyTargets({ spec, targets }) {
-  return targets.map(({ id, distance, blocked = false }) => {
+  return targets.map(({ id, distance, blocked = false, melee }) => {
+    if (melee && Number.isFinite(melee.distance) && inBand(melee.band, melee.distance, true)) {
+      return { id, distance: melee.distance, bandIndex: null, penalty: 0, outOfRange: false,
+        blocked: Boolean(blocked), zones: [], meleeBand: melee.band };
+    }
     const index = Number.isFinite(distance) ? bandIndexFor(spec.bands, distance) : -1;
     const band = spec.bands[index];
     // Penalty zones (e.g. PF2e volley) stack onto the target's own penalty and name themselves on the badge.
@@ -21,7 +25,8 @@ export function classifyTargets({ spec, targets }) {
       penalty,
       outOfRange: !band,
       blocked: Boolean(blocked),
-      zones
+      zones,
+      ...(melee && band ? { thrown: true } : {})
     };
   });
 }
@@ -29,12 +34,16 @@ export function classifyTargets({ spec, targets }) {
 /** Whole distances stay integers; anything else shows one decimal (1.5 m squares, odd grid distances). */
 const fmtDistance = distance => (Number.isInteger(Math.round(distance * 10) / 10) ? String(Math.round(distance)) : String(Math.round(distance * 10) / 10));
 
-export function badgeText({ distance, penalty, outOfRange, mark = null, zones = [] }, units = 'ft') {
+export function badgeText({ distance, penalty, outOfRange, mark = null, zones = [], meleeBand, thrown }, units = 'ft') {
   if (!Number.isFinite(distance)) return `— ${units} · ✗`;
-  if (!outOfRange && zones.length) {
+  const prefix = `${fmtDistance(distance)} ${units} · `;
+  if (outOfRange) return `${prefix}✗`;
+  if (meleeBand) return `${prefix}Melee`;
+  const mode = thrown ? 'Throw ' : '';
+  if (zones.length) {
     // In a penalty zone the total penalty is what matters ("20 ft · –2 Volley"); keep a boost mark after it.
-    return `${fmtDistance(distance)} ${units} · ${fmtPenalty(penalty)} ${zones.join(' ')}${mark ? ` · ${mark}` : ''}`;
+    return `${prefix}${mode}${fmtPenalty(penalty)} ${zones.join(' ')}${mark ? ` · ${mark}` : ''}`;
   }
-  const sign = outOfRange ? '✗' : mark || (penalty ? fmtPenalty(penalty) : '✓');
-  return `${fmtDistance(distance)} ${units} · ${sign}`;
+  const sign = mark || (penalty ? fmtPenalty(penalty) : '✓');
+  return `${prefix}${mode}${sign}`;
 }

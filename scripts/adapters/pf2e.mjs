@@ -199,4 +199,11 @@ export function listItems(actor) {
   return out;
 }
 
-export const pf2eAdapter = { id: 'pf2e', specFor, cellMeasure, distance, resolveItem, itemForSlug: skillItemForSlug, listItems, rows: pf2eRows };
+/** Only thrown melee weapons have a reach overlay on an increment spec; boost overlays are not ordinary reach. */
+function meleeRange(source, target, spec) {
+  if (spec.kind !== 'increments') return;
+  const band = spec.overlays.find(overlay => overlay.tone === 'reach');
+  if (band) return { band, distance: source?.distanceTo?.(target, { reach: band.max }) };
+}
+
+export const pf2eAdapter = { id: 'pf2e', specFor, cellMeasure, distance, meleeRange, resolveItem, itemForSlug: skillItemForSlug, listItems, rows: pf2eRows };

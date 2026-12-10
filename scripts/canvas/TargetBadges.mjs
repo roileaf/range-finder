@@ -33,6 +33,7 @@ export class TargetBadges {
         targets: list.map(target => ({
           id: target.id,
           distance: adapter.distance(token, target, pin.spec),
+          melee: adapter.meleeRange?.(token, target, pin.spec),
           blocked: Boolean(settings.dimBehindWalls && blockedFor(entry, target))
         }))
       });
@@ -46,10 +47,10 @@ export class TargetBadges {
   }
 
   #badge(result, target, level, { pin, tint, adapter }, settings, zoom, units) {
-    const band = result.bandIndex === null ? null : pin.spec.bands[result.bandIndex];
+    const band = result.meleeBand ?? pin.spec.bands[result.bandIndex];
     // A target in a penalty zone (volley) gets the zone's red plate so it stands out at a glance.
     const s = band && !result.zones?.length
-      ? bandStyle({ tone: band.tone, index: result.bandIndex, palette: settings.palette, tint })
+      ? bandStyle({ tone: band.tone, index: result.bandIndex ?? 0, palette: settings.palette, tint })
       : bandStyle({ tone: 'penalty-zone', palette: settings.palette });
     const plate = new this.PIXI.Container();
     const pad = 5;
