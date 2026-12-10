@@ -6,6 +6,7 @@ import { faFamily, fontFamilyOf, sceneGeometry, sceneUnits } from '../scripts/ca
 import { bandCells } from '../scripts/core/cells.mjs';
 import { TargetBadges } from '../scripts/canvas/TargetBadges.mjs';
 import { pf2eAdapter } from '../scripts/adapters/pf2e.mjs';
+import { getAdapter } from '../scripts/adapters/index.mjs';
 import { incrementBands, makeSpec, singleBand } from '../scripts/core/spec.mjs';
 import { Container, baseSettings, fakeGeo, fakePIXI } from './fake-pixi.mjs';
 import { PALETTES } from '../scripts/core/theme.mjs';
@@ -91,6 +92,73 @@ test('badges: distance/penalty text per visible target, source excluded, stacked
   badges.draw([{ pin: pin(javelin), token, adapter, tint: null, ownerName: null }], { targets: [token, goblin, ogre], zoom: 1 });
   assert.deepEqual(texts, ['45 ft · –2', '300 ft · ✗']);
   assert.equal(badges.container.children.length, 2);
+});
+
+const dagger = { name: 'Dagger', type: 'weapon', isMelee: true, range: null, system: { traits: { value: ['thrown-10'] } } };
+
+function weaponBadges({ item = dagger, getReach = () => 5, items = [], adapter = pf2eAdapter, measurements }) {
+  const { PIXI } = fakePIXI();
+  const texts = [], calls = [];
+  const badges = new TargetBadges({ parent: new Container(), PIXI, makeText: text => { texts.push(text); return new Container(); }, settings: () => baseSettings });
+  const targets = measurements.map(({ standard, melee, elevation = 0 }, i) => ({
+    ...token, id: `t${i}`, standard, melee, document: { elevation }
+  }));
+  const source = { ...token, distanceTo(target, options) {
+    calls.push([target.id, target.document.elevation, options]);
+    return options.reach === undefined ? target.standard : target.melee ?? target.standard;
+  } };
+  const spec = adapter.specFor({ actor: { getReach, items }, item });
+  badges.draw([{ pin: pin(spec), token: source, adapter, tint: null, ownerName: null }], { targets });
+  return { texts, calls, spec };
+}
+
+test('badges: PF2e dagger distinguishes melee, thrown increments and out of range', () => {
+  const { texts } = weaponBadges({ measurements: [5, 10, 15, 60, 65].map(standard => ({ standard })) });
+  assert.deepEqual(texts, ['5 ft · Melee', '10 ft · Throw ✓', '15 ft · Throw –2', '60 ft · Throw –10', '65 ft · ✗']);
+});
+
+test('badges: PF2e uses weapon reach for a double diagonal and an elevated target, but standard distance for throws', () => {
+  const { texts, calls } = weaponBadges({
+    getReach({ action, weapon }) {
+      assert.equal(action, 'attack');
+      assert.equal(weapon, dagger);
+      return 10;
+    },
+    measurements: [
+      { standard: 15, melee: 10 }, // Double diagonal
+      { standard: 15, melee: 10, elevation: 10 }, // Reach-aware measurement includes elevation
+      { standard: 15, melee: 20, elevation: 20 } // Outside reach; throw uses the standard 15 ft
+    ]
+  });
+  assert.deepEqual(texts, ['10 ft · Melee', '10 ft · Melee', '15 ft · Throw –2']);
+  assert.deepEqual(calls.filter(([, , options]) => 'reach' in options), [
+    ['t0', 0, { reach: 10 }], ['t1', 10, { reach: 10 }], ['t2', 20, { reach: 10 }]
+  ]);
+});
+
+test('badges: ordinary melee reach does not depend on being in a thrown band', () => {
+  const { texts } = weaponBadges({ getReach: () => 65, measurements: [{ standard: 65 }] });
+  assert.deepEqual(texts, ['65 ft · Melee']);
+});
+
+test('badges: a PF2e ranged-only javelin does not measure melee reach', () => {
+  const item = { ...dagger, name: 'Javelin', isMelee: false, range: { increment: 30, max: 180 }, system: { traits: { value: ['thrown'] } } };
+  const { texts, calls } = weaponBadges({ item, measurements: [{ standard: 5 }, { standard: 35 }] });
+  assert.deepEqual(texts, ['5 ft · ✓', '35 ft · –2']);
+  assert.deepEqual(calls, [['t0', 0, {}], ['t1', 0, {}]]);
+});
+
+test('badges: a boost-only melee target is not Melee; thrown boost marks still show', () => {
+  const items = ['giants-lunge', 'galloping-launch'].map(slug => ({ type: 'feat', slug }));
+  const { texts, spec, calls } = weaponBadges({ items, measurements: [{ standard: 10 }, { standard: 65 }] });
+  assert.deepEqual(spec.overlays.map(({ max, tone }) => [max, tone]), [[5, 'reach'], [10, 'boost']]);
+  assert.deepEqual(texts, ['10 ft · Throw ✓', '65 ft · Throw Galloping Launch']);
+  assert.ok(calls.every(([, , options]) => options.reach === undefined || options.reach === 5));
+});
+
+test('badges: SF2e thrown melee weapons get the same Melee / Throw labels', () => {
+  const { texts } = weaponBadges({ adapter: getAdapter('sf2e'), measurements: [{ standard: 5 }, { standard: 15 }] });
+  assert.deepEqual(texts, ['5 ft · Melee', '15 ft · Throw –2']);
 });
 
 test('badges: blocked targets get the eye-slash glyph when walls dimming is on', () => {

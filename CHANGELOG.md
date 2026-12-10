@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Melee or throw (PF2e / SF2e):** the badges of a melee weapon you can also throw now say which one applies: `5 ft · Melee` within your reach, `15 ft · Throw –2` beyond it. By Tom Cabanski.
+
 ## 1.1.0
 
 - **PF2e Docker:** point at a strike, spell or action on its dock to see the range on the map. The dock's own range check now counts your feats, reach and thrown weapons too. Needs PF2e Docker 0.2.0 or newer.
