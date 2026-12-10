@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- **PF2e Docker:** point at a strike, spell or action on its dock to see the range on the map. The dock's own range check now counts your feats, reach and thrown weapons too. Needs PF2e Docker 0.2.0 or newer.
+- For developers: other modules can ask for an item's range (`api.rangeFor`), check it against a target (`api.check`) and show it on the map (`api.preview` / `api.endPreview`). See the README.
+
 ## 1.0.3
 
 - **No more stuck sheets:** while a pinned range keeps a window faded (and click-through), a *Range shown · press Esc or click to clear* chip sits at the top of the screen; click it to clear the range and bring the window back. The first time a window fades, a one-time notification also explains it. Esc still works as before.

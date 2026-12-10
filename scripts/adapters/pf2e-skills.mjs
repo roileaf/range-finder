@@ -42,6 +42,9 @@ export function skillItem(uuid) {
   return entry ? { uuid, name, type: 'action', slug: entry.slug, img } : null;
 }
 
+/** The stand-in item for a system action's slug ("demoralize"), or null when its range isn't known. */
+export const skillItemForSlug = slug => skillItem(BY_SLUG.get(slug)?.uuid);
+
 const reachBand = (max, label) => ({ min: 0, max, penalty: 0, tone: 'reach', label });
 /** Lunge works for Disarm, Shove and Trip with a weapon that has the trait. */
 const LUNGE_MANEUVERS = new Set(['disarm', 'shove', 'trip']);

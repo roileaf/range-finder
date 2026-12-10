@@ -3,7 +3,7 @@ import { alternatingDistance } from '../core/cells.mjs';
 import { MAX_INCREMENTS, incrementBands, makeSpec, noneSpec, singleBand } from '../core/spec.mjs';
 import { adjustIncrement, adjustReach, adjustSpell, boostBands, grantedThrown, perUseBoosts } from './pf2e-modifiers.mjs';
 import { pf2eRows } from './pf2e-rows.mjs';
-import { skillActionItems, skillEntry, skillItem, skillSpec } from './pf2e-skills.mjs';
+import { skillActionItems, skillEntry, skillItem, skillItemForSlug, skillSpec } from './pf2e-skills.mjs';
 import { itemTextRanges } from './pf2e-text.mjs';
 import { baseReach, sluggify, traitNumber, traitsOf } from './pf2e-util.mjs';
 import { itemsOf } from './util.mjs';
@@ -199,4 +199,4 @@ export function listItems(actor) {
   return out;
 }
 
-export const pf2eAdapter = { id: 'pf2e', specFor, cellMeasure, distance, resolveItem, listItems, rows: pf2eRows };
+export const pf2eAdapter = { id: 'pf2e', specFor, cellMeasure, distance, resolveItem, itemForSlug: skillItemForSlug, listItems, rows: pf2eRows };

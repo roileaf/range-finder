@@ -80,6 +80,27 @@ Register an adapter for your system from the `rangeFinder.registerAdapters` hook
 Hooks.once('rangeFinder.registerAdapters', api => api.registerAdapter('my-system', adapter));
 ```
 
-An adapter is `{ id, specFor(ctx), cellMeasure(spec, unit), distance(source, target, spec), rows, listItems(actor), rangeLabel?(spec, units), resolveItem?(actor, uuid) }`. `specFor` receives `{ actor, token, item, actionIndex, units }` and returns distances in scene units; `listItems` feeds the Token HUD list (`[{ item, actionIndex, group: 'attacks'|'spells'|'skills'|'other' }]`). See `scripts/adapters/generic.mjs` and `scripts/adapters/dnd5e.mjs`. `game.modules.get('range-finder').api` exposes the same `registerAdapter` and `clear` functions, but a registration made after `setup` is not picked up.
+An adapter is `{ id, specFor(ctx), cellMeasure(spec, unit), distance(source, target, spec), rows, listItems(actor), rangeLabel?(spec, units), resolveItem?(actor, uuid), itemForSlug?(slug) }`. `specFor` receives `{ actor, token, item, actionIndex, units }` and returns distances in scene units; `listItems` feeds the Token HUD list (`[{ item, actionIndex, group: 'attacks'|'spells'|'skills'|'other' }]`). See `scripts/adapters/generic.mjs` and `scripts/adapters/dnd5e.mjs`. `game.modules.get('range-finder').api` exposes the same `registerAdapter` and `clear` functions, but a registration made after `setup` is not picked up.
+
+### Ranges for other modules
+
+The same API answers range questions, with feats, reach and the system's measuring rules applied. Name the item with `item` (plus `actionIndex` for a strike), or a PF2e system action with `slug`:
+
+```js
+const api = game.modules.get('range-finder')?.api;
+
+api.rangeFor({ actor, item });
+// { kind, label: '30 ft', max: 30, bands, overlays, units } or null when it has no range.
+// kind 'none' has a label only ('Range: planetary').
+
+api.check({ token, item, target });
+// { distance, inRange, penalty, needs, inReach, zones, label, units } or null when it can't be measured.
+// needs: the boost that would reach this far ('Reach Spell'), or null. inReach: melee reach of a thrown weapon, or null.
+
+api.preview({ actor, item });  // draws the range on the map; false when there is nothing to draw
+api.endPreview();              // ends only a preview this API started
+```
+
+`preview` takes `token` to draw from a specific token, and `sourceEl` for a window to fade meanwhile. It works once Foundry is ready, and never replaces a preview the user is holding open with the key.
 
 Run tests with `npm test`.

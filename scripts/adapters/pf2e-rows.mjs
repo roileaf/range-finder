@@ -53,7 +53,45 @@ export function hudSidebarRestore(row, app, registry = globalThis.foundry?.appli
   }
 }
 
+// PF2e Docker (pf2e-docker): its dock (ApplicationV2 class Dock, id pf2e-docker-dock) lists strikes as
+// .docker-strike rows and actions/spells as buttons. The dock fades while a range shows.
+const dockerActor = app => app?.actor ?? null;
+const dockerGhost = row => [row.ownerDocument?.getElementById('pf2e-docker-dock') ?? null].filter(Boolean);
+const dockerRows = [
+  {
+    hooks: ['renderDock'],
+    selector: '.docker-strike',
+    resolve: (el, app) => {
+      const index = el.querySelector('[data-strike-drag]')?.dataset.strikeDrag;
+      return { actor: dockerActor(app), ...strikeAt(dockerActor(app), index, null) };
+    },
+    host: el => el.querySelector(':scope .docker-strike-name') ?? el,
+    ghostTargets: dockerGhost
+  },
+  {
+    // Cards are buttons, so the ruler is a span inside them (its click doesn't reach the card).
+    hooks: ['renderDock'],
+    selector: '[data-action="spell"][data-id]',
+    resolve: (el, app) => ({ actor: dockerActor(app), item: spellOf(dockerActor(app), el.dataset.entry, el.dataset.id), actionIndex: null }),
+    host: el => el.querySelector(':scope .docker-card-name') ?? el,
+    button: { tag: 'span', classes: ['docker-rf'] },
+    ghostTargets: dockerGhost
+  },
+  {
+    hooks: ['renderDock'],
+    selector: '[data-action="itemAction"][data-id]',
+    resolve: (el, app) => {
+      const item = itemOf(dockerActor(app), el.dataset.id);
+      return item && (item.type === 'action' || item.type === 'feat') ? { actor: dockerActor(app), item, actionIndex: null } : null;
+    },
+    host: el => el.querySelector(':scope .docker-card-name') ?? el,
+    button: { tag: 'span', classes: ['docker-rf'] },
+    ghostTargets: dockerGhost
+  }
+];
+
 export const pf2eRows = [
+  ...dockerRows,
   {
     hooks: ['renderCharacterSheetPF2e'],
     selector: 'li.strike[data-action-index]',

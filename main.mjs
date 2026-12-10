@@ -1,4 +1,5 @@
 import { getAdapter, registerAdapter } from './scripts/adapters/index.mjs';
+import { createApi } from './scripts/api.mjs';
 import { RangeOverlay } from './scripts/canvas/RangeOverlay.mjs';
 import { TargetBadges } from './scripts/canvas/TargetBadges.mjs';
 import { makeText, sceneGeometry, sceneUnits } from './scripts/canvas/geometry.mjs';
@@ -127,7 +128,7 @@ function clearLocal() {
   return had;
 }
 
-const api = { registerAdapter, clear: clearLocal };
+const api = createApi({ adapter: () => adapter, pins: () => pins, units: () => sceneUnits(), resolveToken, registerAdapter, clear: clearLocal });
 
 /** Render hooks pass an HTMLElement (ApplicationV2) or a jQuery object (ApplicationV1). */
 function rootOf(html, app) {
