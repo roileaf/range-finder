@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 
 - **Melee or throw (PF2e / SF2e):** the badges of a melee weapon you can also throw now say which one applies: `5 ft · Melee` within your reach, `15 ft · Throw –2` beyond it. By Tom Cabanski.
 - Fixed: PF2e Docker said "throw only" for a thrown weapon with 10 ft reach when the target was two squares away diagonally. It now counts as in reach, with no throw penalty.
