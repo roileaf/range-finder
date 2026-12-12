@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Fixed (PF2e / SF2e): an NPC's Trip, Grapple, Shove, Disarm and Reposition no longer get the reach of a weapon it holds. A Medium hobgoblin with a reach glaive now trips at 5 ft, as the rules say. Reach from the creature's size or a natural attack (jaws, claws, a tail) still counts, and so does a weapon with the maneuver's trait.
+
 ## 1.1.1
 
 - **Melee or throw (PF2e / SF2e):** the badges of a melee weapon you can also throw now say which one applies: `5 ft · Melee` within your reach, `15 ft · Throw –2` beyond it. By Tom Cabanski.
