@@ -2,7 +2,7 @@
 import { makeSpec, noneSpec, singleBand } from '../core/spec.mjs';
 import { adjustReach } from './pf2e-modifiers.mjs';
 import { FEAT_ACTIONS, SKILL_ACTIONS, SKILL_MODIFIERS } from './pf2e-ranges.mjs';
-import { baseReach, equippedWeapons, ownedSlugs, rollOptionsOf, slugOf, traitsOf } from './pf2e-util.mjs';
+import { baseReach, equippedWeapons, ownedSlugs, ownReach, rollOptionsOf, slugOf, traitNumber, traitsOf } from './pf2e-util.mjs';
 import { itemsOf } from './util.mjs';
 
 const ENTRIES = [
@@ -49,11 +49,28 @@ const reachBand = (max, label) => ({ min: 0, max, penalty: 0, tone: 'reach', lab
 /** Lunge works for Disarm, Shove and Trip with a weapon that has the trait. */
 const LUNGE_MANEUVERS = new Set(['disarm', 'shove', 'trip']);
 
+/** NPC `melee` items (strikes) that are melee: they count as wielded. */
+const npcStrikes = actor => itemsOf(actor).filter(item => item?.type === 'melee' && item.isMelee !== false && !item.system?.range);
+
+/**
+ * A maneuver weapon's reach. NPCs: a strike's own reach, or a weapon item's from the creature's own reach — the
+ * system's getReach adds 5 to a base that a reach-N strike may already have raised.
+ */
+function maneuverWeaponReach(actor, weapon, own) {
+  if (actor?.type === 'npc') {
+    if (typeof weapon.reach === 'number') return weapon.reach;
+    const traits = traitsOf(weapon);
+    return traitNumber(weapon, 'reach') ?? (traits.includes('reach') ? own + 5 : own);
+  }
+  return actor?.getReach?.({ action: 'attack', weapon }) || baseReach(actor);
+}
+
 function maneuverSpec(actor, rule, name) {
-  let reach = baseReach(actor);
-  for (const weapon of equippedWeapons(actor)) {
+  const own = ownReach(actor);
+  let reach = own;
+  for (const weapon of [...equippedWeapons(actor), ...npcStrikes(actor)]) {
     if (weapon.isMelee === false || !traitsOf(weapon).includes(rule.trait)) continue;
-    const raw = actor?.getReach?.({ action: 'attack', weapon }) || baseReach(actor);
+    const raw = maneuverWeaponReach(actor, weapon, own);
     reach = Math.max(reach, LUNGE_MANEUVERS.has(rule.trait) ? adjustReach(raw, { actor, weapon }) : raw);
   }
   const bands = [reachBand(reach, `Reach ${reach} ft`)];

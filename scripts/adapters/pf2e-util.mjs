@@ -23,4 +23,50 @@ export function rollOptionsOf(actor) {
 }
 
 export const baseReach = actor => Number(actor?.system?.attributes?.reach?.base) || 5;
+
+/** A creature's reach from its size alone (PF2e: Tiny 0, Small/Medium 5, Large 10, Huge 15, Gargantuan 20). */
+const SIZE_REACH = { tiny: 0, sm: 5, med: 5, lg: 10, huge: 15, grg: 20 };
+/** Base types PF2e itself gives natural NPC attacks (MeleePF2e#prepareSiblingData). */
+const NATURAL_BASES = new Set(['claw', 'fist', 'jaws']);
+
+function baseWeaponSlugs() {
+  const types = globalThis.CONFIG?.PF2E?.baseWeaponTypes ?? {};
+  const localize = key => { try { return globalThis.game?.i18n?.localize?.(key) ?? key; } catch { return key; } };
+  return new Set(Object.entries(types).filter(([key]) => !NATURAL_BASES.has(key)).flatMap(([key, label]) => [key, sluggify(localize(label))]));
+}
+
+/**
+ * Whether an NPC `melee` item is a manufactured weapon rather than the creature's own body (jaws, claw, tail…):
+ * `unarmed` trait or a natural base type → body; a linked weapon item or a name/slug naming a base weapon type
+ * ("Glaive", "Composite Longbow") → weapon. Unknown names count as the body, so the system's reach stands.
+ */
+export function isWeaponAttack(item, weaponSlugs = baseWeaponSlugs()) {
+  if (traitsOf(item).includes('unarmed')) return false;
+  if (item?.linkedWeapon) return true;
+  const slugs = [item?.slug, item?.system?.slug, sluggify(item?.name)].filter(Boolean);
+  if (NATURAL_BASES.has(item?.baseType) || slugs.some(slug => NATURAL_BASES.has(slug))) return false;
+  return slugs.some(slug => [...weaponSlugs].some(key => slug === key || slug.endsWith(`-${key}`)));
+}
+
+/**
+ * The creature's own reach, for actions that use it rather than a weapon's (Trip, Grapple…). PF2e raises an NPC's
+ * `attributes.reach.base` to N when any of its attacks has `reach-N`; that is the creature's reach only when the
+ * attack is natural. When the base comes from a weapon attack alone, fall back to the size reach (or the longest
+ * natural reach). Characters, and NPC bases raised by anything else (rule elements), keep the system's value.
+ */
+export function ownReach(actor) {
+  const base = baseReach(actor);
+  if (actor?.type !== 'npc') return base;
+  const size = SIZE_REACH[actor.system?.traits?.size?.value];
+  if (!Number.isFinite(size) || base <= size) return base;
+  const weaponSlugs = baseWeaponSlugs();
+  let natural = size, weapon = 0;
+  for (const item of itemsOf(actor)) {
+    const feet = item?.type === 'melee' ? traitNumber(item, 'reach') : null;
+    if (!(feet > 0)) continue;
+    if (isWeaponAttack(item, weaponSlugs)) weapon = Math.max(weapon, feet);
+    else natural = Math.max(natural, feet);
+  }
+  return base > natural && base === weapon ? natural : base;
+}
 export const equippedWeapons = actor => itemsOf(actor).filter(item => item?.type === 'weapon' && item.isEquipped !== false);
