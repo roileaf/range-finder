@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- **Pinned ranges are easier on the frame rate.** While a range is pinned, only moves of the pinned token, its targets or walls redraw the bands; other tokens moving just move their badges. Badges and band labels reuse their text instead of rebuilding it, and an actor or item update that doesn't change the range keeps the drawn bands.
+
 ## 1.1.2
 
 - Fixed (PF2e / SF2e): an NPC's Trip, Grapple, Shove, Disarm and Reposition no longer get the reach of a weapon it holds. A Medium hobgoblin with a reach glaive now trips at 5 ft, as the rules say. Reach from the creature's size or a natural attack (jaws, claws, a tail) still counts, and so does a weapon with the maneuver's trait.
