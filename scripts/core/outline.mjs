@@ -75,6 +75,13 @@ export function rowRuns(cells) {
   return runs;
 }
 
+/** The outline's top-left corner: the label's spot on the far side. */
+export function topLeftPoint(loops) {
+  let best = null;
+  for (const loop of loops) for (const point of loop) if (!best || point.x + point.y < best.x + best.y) best = point;
+  return best;
+}
+
 export function topRightPoint(loops) {
   let best = null;
   for (const loop of loops) for (const point of loop) if (!best || point.x - point.y > best.x - best.y) best = point;

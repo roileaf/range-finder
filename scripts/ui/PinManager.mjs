@@ -3,6 +3,30 @@ import { hasRange } from '../core/spec.mjs';
 
 const sameItem = (a, b) => a.itemUuid === b.itemUuid && (a.actionIndex ?? null) === (b.actionIndex ?? null);
 
+/**
+ * Whether a rebuilt spec says the same as the pin's current one. Rebuilds run on every actor and item update;
+ * keeping the old object when nothing changed keeps the overlay's cell cache (keyed by spec) warm.
+ * Anything but plain data (a closure, a document) counts as changed.
+ */
+export function sameSpec(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const plain = function (key, value) {
+    const original = this[key];
+    if (typeof original === 'function') throw new Error('not plain');
+    if (original && typeof original === 'object' && !Array.isArray(original)) {
+      const proto = Object.getPrototypeOf(original);
+      if (proto !== Object.prototype && proto !== null) throw new Error('not plain');
+    }
+    return value;
+  };
+  try {
+    return JSON.stringify(a, plain) === JSON.stringify(b, plain);
+  } catch {
+    return false;
+  }
+}
+
 export class PinManager {
   #pins = new Map();
   #preview = null;
@@ -148,12 +172,12 @@ export class PinManager {
     for (const [key, pin] of [...this.#pins]) {
       const spec = this.#spec(pin);
       if (!spec) changed = this.#remove(key, false) || changed;
-      else if (spec !== pin.spec) { pin.spec = spec; changed = true; }
+      else if (!sameSpec(spec, pin.spec)) { pin.spec = spec; changed = true; }
     }
     if (this.#preview) {
       const spec = this.#spec(this.#preview);
       if (!spec) changed = this.#dropPreview() || changed;
-      else if (spec !== this.#preview.spec) { this.#preview.spec = spec; changed = true; }
+      else if (!sameSpec(spec, this.#preview.spec)) { this.#preview.spec = spec; changed = true; }
     }
     if (changed) this.onChange();
   }

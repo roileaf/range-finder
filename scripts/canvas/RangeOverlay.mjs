@@ -1,6 +1,6 @@
 /** Draws range bands: merged fills, outer outlines, edge labels, wall hatching, fade-in. */
 import { bandCells, cellKey } from '../core/cells.mjs';
-import { outline, rowRuns, topRightPoint } from '../core/outline.mjs';
+import { outline, rowRuns, topLeftPoint, topRightPoint } from '../core/outline.mjs';
 import { bandStyle } from '../core/theme.mjs';
 
 const FADE_MS = 150;
@@ -10,6 +10,9 @@ const reducedMotion = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-mo
 const defaultFrame = () => (typeof globalThis.requestAnimationFrame === 'function' ? fn => globalThis.requestAnimationFrame(fn) : null);
 
 const LABEL_FONT = 13;
+
+/** How many squares wide a band must be to get a label at its top-left corner too. */
+const MIN_TWIN_CELLS = 8;
 
 /** Screen-constant label size: inverse of the canvas zoom. Scenes with large grids (e.g. 296 px) sit at
  *  zoom ~0.1–0.2, so the clamp is wide; it only guards against degenerate zoom values. */
@@ -25,6 +28,8 @@ export class RangeOverlay {
   #layers = new Map();
   #frame = null;
   #cache = new Map();
+  /** Label pills from the previous draw, by text and look; reused instead of re-rendering their text. */
+  #spare = new Map();
 
   constructor({ parent, labelParent = parent, PIXI = globalThis.PIXI, makeText, settings, now = () => performance.now(), requestFrame = defaultFrame() }) {
     Object.assign(this, { PIXI, makeText, settings, now, requestFrame });
@@ -47,7 +52,7 @@ export class RangeOverlay {
 
   draw(entries, geo) {
     for (const child of this.container.removeChildren()) child.destroy({ children: true });
-    for (const child of this.labels.removeChildren()) child.destroy({ children: true });
+    this.#spare = this.#collectPills();
     const settings = this.settings();
     const time = this.now();
     const layers = new Map(), used = new Set();
@@ -64,6 +69,27 @@ export class RangeOverlay {
     this.#layers = layers;
     this.#applyFades(time);
     for (const key of this.#cache.keys()) if (!used.has(key)) this.#cache.delete(key);
+    this.#destroySparePills();
+  }
+
+  /** Detach last draw's pills from their (only-pill) label layers so the next draw can reuse them. */
+  #collectPills() {
+    const spare = new Map();
+    for (const layer of this.labels.removeChildren()) {
+      for (const pill of layer.removeChildren()) {
+        if (!pill._rfPillKey) { pill.destroy({ children: true }); continue; }
+        const list = spare.get(pill._rfPillKey) ?? [];
+        list.push(pill);
+        spare.set(pill._rfPillKey, list);
+      }
+      layer.destroy({ children: true });
+    }
+    return spare;
+  }
+
+  #destroySparePills() {
+    for (const list of this.#spare.values()) for (const pill of list) pill.destroy({ children: true });
+    this.#spare = new Map();
   }
 
   /** Alpha from each key's fade start; one frame loop runs while any fade is unfinished. */
@@ -131,7 +157,7 @@ export class RangeOverlay {
         const boost = band.tone === 'boost';
         if (boost) this.#hatch(g, cells, s.fill, 0.3, geo);
         if (overlay || boost || settings.bandStyle !== 'fill') this.#stroke(g, loops, s, geo);
-        if (settings.showLabels) this.#label(labelLayer, band.label, topRightPoint(loops), s, geo);
+        if (settings.showLabels) this.#label(labelLayer, band.label, topRightPoint(loops), s, geo, topLeftPoint(loops));
       });
     };
     paint(spec.bands, 'bands');
@@ -179,6 +205,15 @@ export class RangeOverlay {
   }
 
   #pill(text, s, geo) {
+    const key = `${text}|${s.text}|${s.halo}|${s.line}|${labelScale(geo.zoom)}`;
+    const reused = this.#spare.get(key)?.pop();
+    if (reused) return reused;
+    const pill = this.#buildPill(text, s, geo);
+    pill._rfPillKey = key;
+    return pill;
+  }
+
+  #buildPill(text, s, geo) {
     const label = this.makeText(text, { fontSize: LABEL_FONT, fill: s.text });
     const pad = 4;
     const box = new this.PIXI.Graphics();
@@ -194,12 +229,20 @@ export class RangeOverlay {
     return pill;
   }
 
-  #label(layer, text, point, s, geo) {
+  /** At the band's top-right corner, and at its top-left too when the band is wide enough for both. */
+  #label(layer, text, point, s, geo, left = null) {
     if (!point || !text) return;
     const corner = geo.topLeft(point.y, point.x);
     const pill = this.#pill(text, s, geo);
     pill.position.set(corner.x - pill.width - 4, corner.y + 4);
     layer.addChild(pill);
+    if (!left) return;
+    const start = geo.topLeft(left.y, left.x);
+    // A small square (a 5 ft reach) keeps one: two would crowd it.
+    if (corner.x - start.x < Math.max(pill.width * 2 + 16, geo.size * MIN_TWIN_CELLS)) return;
+    const twin = this.#pill(text, s, geo);
+    twin.position.set(start.x + 4, start.y + 4);
+    layer.addChild(twin);
   }
 
   #ownerLabel(layer, text, token, geo, s) {

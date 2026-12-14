@@ -345,7 +345,7 @@ test('boost band: light fill, hatch and outline even in fill-only style; ring ou
   assert.ok(log.some(c => c[0] === 'beginFill' && c[1] === PALETTES.default.boost));
   assert.ok(log.some(c => c[0] === 'lineStyle' && c[1]?.color === PALETTES.default.boost), 'boost band outlined');
   assert.ok(log.some(c => c[0] === 'lineStyle' && c[2] === PALETTES.default.boost), 'boost band hatched');
-  assert.deepEqual(texts, ['30 ft', 'Reach Spell · 60 ft']);
+  assert.deepEqual(texts, ['30 ft', '30 ft', 'Reach Spell · 60 ft', 'Reach Spell · 60 ft'], 'a wide band is labelled at both top corners');
   const rings = overlay({ ...baseSettings, bandStyle: 'fill' });
   rings.o.draw([{ pin: pin(reachSpell), token, adapter: pf2eAdapter, tint: null, ownerName: null }], fakeGeo({ isSquare: false }));
   assert.ok(rings.log.some(c => c[0] === 'lineStyle' && c[1]?.color === PALETTES.default.boost));

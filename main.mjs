@@ -80,9 +80,20 @@ function build({ tokenId, itemUuid, actionIndex }) {
   }
 }
 
-function schedule() {
+/** Bands only change with the pinned tokens, walls, pins, settings or zoom; any other token moving only moves badges. */
+let bandsDirty = true;
+let drawnZoom = null;
+const TOKEN_GEOMETRY_FLAGS = ['refreshPosition', 'refreshSize', 'refreshVisibility', 'refreshElevation', 'refreshShape', 'redraw'];
+
+function schedule({ bands = true } = {}) {
+  if (bands) bandsDirty = true;
   if (frame !== null) return;
   frame = requestAnimationFrame(() => { frame = null; redraw(); });
+}
+
+function isPinnedToken(token) {
+  const id = token.isPreview ? token._original?.id : token.id;
+  return pins.all().some(pin => pin.tokenId === id);
 }
 
 function redraw() {
@@ -98,7 +109,11 @@ function redraw() {
       ownerName: pin.shared ? game.users.get(pin.userId)?.name ?? null : null
     })).filter(entry => entry.token);
     const geo = sceneGeometry(canvas);
-    overlay.draw(entries, geo);
+    drawnZoom = canvas.stage.scale.x;
+    if (bandsDirty) {
+      bandsDirty = false;
+      overlay.draw(entries, geo);
+    }
     const combatIds = settings.badgesCombatOnly ? new Set(game.combat?.combatants.map(c => c.tokenId) ?? []) : null;
     const targets = canvas.tokens.placeables.filter(token => token.visible && !token.isPreview && (!combatIds || combatIds.has(token.id)));
     badges.draw(entries, { targets, zoom: canvas.stage.scale.x, units: sceneUnits(), blockedFor: (entry, target) => geo.losFor(entry.token).point(target.center) });
@@ -115,6 +130,7 @@ function setupCanvas() {
     badges?.destroy();
     // Fills/outlines under the tokens in the grid layer; labels and badges in canvas.interface at zIndex 1000
     // (interface is a sortable CanvasGroup) so neighbouring tokens' erase-blended void meshes can't cut them.
+    bandsDirty = true;
     overlay = new RangeOverlay({ parent: canvas.interface.grid, labelParent: canvas.interface, makeText, settings: readSettings });
     badges = new TargetBadges({ parent: canvas.interface, makeText, settings: readSettings });
     schedule();
@@ -181,7 +197,7 @@ Hooks.once('ready', () => {
   pins = new PinManager({
     userId: game.user.id,
     build,
-    onChange: schedule,
+    onChange: () => schedule(),
     broadcast: message => game.socket.emit(SOCKET, message),
     allowShare: () => canShare(game.user, readSettings()),
     ghost
@@ -257,10 +273,15 @@ Hooks.on('getItemSheetHeaderButtons', (app, buttons) => {
 
 // Foundry v14: drag previews are Token clones; `isPreview` (PlaceableObject getter) is true and `_original`
 // is the real token. The preview's document x/y is updated live while dragging.
-Hooks.on('refreshToken', token => {
+Hooks.on('refreshToken', (token, flags) => {
   if (!pins?.size) return;
+  if (flags && !TOKEN_GEOMETRY_FLAGS.some(flag => flags[flag])) return;
   if (token.isPreview && token._original) dragging.set(token._original.id, token);
-  schedule();
+  schedule({ bands: isPinnedToken(token) });
+});
+// Bands and badges live in world space and move with the stage; only a zoom change resizes their labels.
+Hooks.on('canvasPan', () => {
+  if (pins?.size && canvas.stage.scale.x !== drawnZoom) schedule();
 });
 Hooks.on('destroyToken', token => {
   if (token.isPreview && token._original && dragging.get(token._original.id) === token) {
@@ -273,7 +294,7 @@ Hooks.on('deleteToken', document => pins?.dropToken(document.id));
 Hooks.on('userConnected', (user, connected) => { if (!connected) pins?.dropUser(user.id); });
 Hooks.on('deleteItem', item => { pins?.dropItem(item.uuid); pins?.rebuild(); });
 for (const hook of ['updateItem', 'updateActor', 'createItem']) Hooks.on(hook, () => pins?.size && pins.rebuild());
-for (const hook of ['createWall', 'updateWall', 'deleteWall', 'createToken', 'updateToken', 'canvasPan', 'controlToken', 'updateCombat', 'deleteCombat']) {
+for (const hook of ['createWall', 'updateWall', 'deleteWall', 'createToken', 'updateToken', 'controlToken', 'updateCombat', 'deleteCombat']) {
   Hooks.on(hook, () => { if (pins?.size) schedule(); });
 }
 
